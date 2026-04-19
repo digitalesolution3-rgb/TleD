@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#070b12">
+<meta name="description" content="PhysiQ BF - Plateforme éducative Terminale D Burkina Faso. Cours, quiz, sujets corrigés, vidéos et IA tuteur pour Maths et Physique-Chimie.">
+<title>PhysiQ BF - Maths & Physique Terminale D</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="https://firebasestorage.googleapis.com/v0/b/physiq-bf.appspot.com/o/icon-192.png?alt=media">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<!-- Firebase SDKs -->
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+<style>
+  :root {
+    --bg: #070b12;
+    --surface: #0d1422;
+    --card: #111927;
+    --border: #1e2d44;
+    --accent: #00e5ff;
+    --accent2: #7c3aed;
+    --accent3: #f59e0b;
+    --text: #e8edf5;
+    --muted: #6b7a99;
+    --danger: #ef4444;
+    --success: #22c55e;
+    --warning: #f59e0b;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'Syne',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; overflow-x:hidden; }
+  body::before {
+    content:''; position:fixed; inset:0;
+    background-image: linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px), linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);
+    background-size:40px 40px; pointer-events:none; z-index:0;
+  }
+  #app { position:relative; z-index:1; min-height:100vh; display:flex; flex-direction:column; }
+
+  /* Auth screens */
+  .auth-container {
+    min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px;
+    background: linear-gradient(135deg, var(--bg) 0%, var(--surface) 100%);
+  }
+  .auth-card {
+    background: var(--card); border:1px solid var(--border); border-radius:24px; padding:32px;
+    max-width:450px; width:100%; backdrop-filter:blur(10px);
+  }
+  .auth-logo { text-align:center; margin-bottom:24px; }
+  .auth-logo .logo-icon { width:60px; height:60px; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:30px; margin:0 auto 12px; }
+  .auth-title { font-size:1.6rem; font-weight:800; text-align:center; margin-bottom:8px; }
+  .auth-subtitle { text-align:center; color:var(--muted); font-size:0.85rem; margin-bottom:24px; }
+  .input-group { margin-bottom:16px; }
+  .input-group label { display:block; font-size:0.75rem; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-bottom:5px; }
+  .input-group input, .input-group select { width:100%; background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:12px 15px; color:var(--text); font-family:'Syne',sans-serif; font-size:0.9rem; outline:none; transition:all .2s; }
+  .input-group input:focus, .input-group select:focus { border-color:var(--accent); }
+  .btn { padding:12px 24px; border:none; border-radius:10px; cursor:pointer; font-family:'Syne',sans-serif; font-size:0.9rem; font-weight:700; transition:all .2s; width:100%; }
+  .btn-primary { background:linear-gradient(135deg,var(--accent),#0099bb); color:#000; }
+  .btn-primary:hover { opacity:.85; transform:translateY(-2px); }
+  .btn-outline { background:none; border:1px solid var(--border); color:var(--muted); }
+  .btn-outline:hover { border-color:var(--accent); color:var(--accent); }
+  .auth-switch { text-align:center; margin-top:20px; font-size:0.8rem; color:var(--muted); }
+  .auth-switch span { color:var(--accent); cursor:pointer; }
+  .error-msg { background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3); border-radius:8px; padding:10px; color:#fca5a5; font-size:0.8rem; margin-bottom:16px; display:none; }
+
+  /* Main App */
+  header { padding:14px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:rgba(7,11,18,0.92); backdrop-filter:blur(12px); position:sticky; top:0; z-index:100; flex-wrap:wrap; gap:8px; }
+  .logo { display:flex; align-items:center; gap:10px; cursor:pointer; }
+  .logo-icon { width:38px; height:38px; background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .logo-text { font-size:1.3rem; font-weight:800; }
+  .logo-text span { color:var(--accent); }
+  .user-info { display:flex; align-items:center; gap:12px; }
+  .user-name { font-size:0.85rem; font-weight:600; }
+  .user-xp { font-size:0.7rem; color:var(--accent3); background:rgba(245,158,11,0.1); padding:4px 8px; border-radius:20px; }
+  .logout-btn { background:none; border:none; color:var(--muted); cursor:pointer; font-size:1.2rem; padding:5px; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { background:none; border:none; color:var(--muted); font-family:'Syne',sans-serif; font-size:0.82rem; font-weight:600; padding:7px 13px; border-radius:8px; cursor:pointer; transition:all .2s; }
+  nav button:hover { color:var(--text); background:var(--border); }
+  nav button.active { color:var(--accent); background:rgba(0,229,255,0.08); }
+
+  main { flex:1; display:flex; overflow:hidden; }
+  .sidebar { width:260px; border-right:1px solid var(--border); background:var(--surface); overflow-y:auto; flex-shrink:0; display:block; }
+  .sidebar.hidden { display:none; }
+  .sidebar-label { font-family:'Space Mono',monospace; font-size:0.58rem; letter-spacing:2px; text-transform:uppercase; color:var(--muted); margin-bottom:6px; padding:0 20px; margin-top:16px; }
+  .chapter-btn { width:100%; text-align:left; background:none; border:none; color:var(--muted); font-family:'Syne',sans-serif; font-size:0.75rem; font-weight:600; padding:8px 12px; border-radius:8px; cursor:pointer; display:flex; align-items:center; gap:8px; margin:1px 8px; width:calc(100% - 16px); }
+  .chapter-btn:hover { color:var(--text); background:var(--border); }
+  .chapter-btn.active { color:var(--accent); background:rgba(0,229,255,0.08); }
+  .ch-num { font-family:'Space Mono',monospace; font-size:0.6rem; background:var(--border); padding:2px 5px; border-radius:4px; min-width:28px; text-align:center; flex-shrink:0; }
+  .content { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .tab-bar { display:flex; border-bottom:1px solid var(--border); background:var(--surface); flex-wrap:wrap; }
+  .tab-btn { background:none; border:none; border-bottom:2px solid transparent; color:var(--muted); font-family:'Syne',sans-serif; font-size:0.8rem; font-weight:600; padding:12px 16px; cursor:pointer; transition:all .2s; display:flex; align-items:center; gap:7px; }
+  .tab-btn:hover { color:var(--text); }
+  .tab-btn.active { color:var(--accent); border-bottom-color:var(--accent); }
+  .tab-content { flex:1; overflow-y:auto; padding:20px; }
+
+  .lesson-header { margin-bottom:24px; }
+  .lesson-tag { font-family:'Space Mono',monospace; font-size:0.62rem; letter-spacing:2px; text-transform:uppercase; color:var(--accent); margin-bottom:7px; }
+  .lesson-title { font-size:1.6rem; font-weight:800; line-height:1.2; margin-bottom:7px; }
+  .lesson-body { max-width:750px; }
+  .lesson-body h3 { font-size:1rem; font-weight:700; color:var(--accent); margin:24px 0 10px; display:flex; align-items:center; gap:8px; }
+  .lesson-body p { font-size:0.88rem; line-height:1.75; color:#b8c4d8; margin-bottom:10px; }
+  .formula-box { background:var(--card); border:1px solid var(--border); border-left:3px solid var(--accent); border-radius:8px; padding:12px 16px; margin:14px 0; }
+  .formula { font-family:'Space Mono',monospace; font-size:0.9rem; color:var(--text); }
+  .info-box { background:rgba(124,58,237,0.08); border:1px solid rgba(124,58,237,0.25); border-radius:8px; padding:12px 14px; margin:12px 0; font-size:0.84rem; }
+  .key-points { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-top:22px; }
+  .key-points h4 { font-size:0.82rem; color:var(--accent3); margin-bottom:10px; }
+  .key-points li { font-size:0.82rem; color:#b8c4d8; padding-left:16px; margin-bottom:6px; }
+
+  /* Videos & Sujets */
+  .videos-grid, .sujets-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:16px; margin-top:16px; }
+  .video-card, .sujet-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; transition:all .2s; }
+  .video-card:hover, .sujet-card:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .video-thumb { background:var(--surface); border-radius:8px; height:160px; display:flex; align-items:center; justify-content:center; font-size:48px; margin-bottom:12px; cursor:pointer; }
+  .video-title, .sujet-title { font-weight:700; margin-bottom:6px; }
+  .video-meta, .sujet-meta { font-size:0.7rem; color:var(--muted); display:flex; justify-content:space-between; margin-top:8px; }
+  .btn-sm { padding:6px 12px; font-size:0.75rem; width:auto; display:inline-block; }
+  .admin-badge { background:rgba(239,68,68,0.2); color:var(--danger); padding:2px 8px; border-radius:12px; font-size:0.7rem; }
+
+  /* Quiz */
+  .quiz-container { max-width:640px; }
+  .quiz-progress { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+  .quiz-progress-bar { flex:1; height:4px; background:var(--border); border-radius:4px; overflow:hidden; }
+  .quiz-progress-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:4px; transition:width .4s; }
+  .question-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:18px; }
+  .options { display:flex; flex-direction:column; gap:9px; }
+  .option-btn { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:10px 14px; text-align:left; cursor:pointer; display:flex; align-items:center; gap:11px; }
+  .option-btn.correct { border-color:var(--success); background:rgba(34,197,94,0.1); }
+  .option-btn.wrong { border-color:var(--danger); background:rgba(239,68,68,0.1); }
+  .feedback-box { border-radius:8px; padding:12px; margin-top:12px; font-size:0.84rem; }
+
+  /* Admin Panel */
+  .admin-panel { padding:20px; }
+  .admin-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:16px; margin-bottom:24px; }
+  .stat-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; text-align:center; }
+  .stat-number { font-size:2rem; font-weight:800; color:var(--accent); }
+  .users-table { width:100%; overflow-x:auto; }
+  .users-table table { width:100%; border-collapse:collapse; }
+  .users-table th, .users-table td { padding:10px; text-align:left; border-bottom:1px solid var(--border); font-size:0.8rem; }
+  .status-badge { padding:3px 8px; border-radius:20px; font-size:0.7rem; }
+  .status-active { background:rgba(34,197,94,0.2); color:var(--success); }
+  .status-suspendu { background:rgba(239,68,68,0.2); color:var(--danger); }
+  .admin-actions { display:flex; gap:5px; }
+  .admin-actions button { background:none; border:none; cursor:pointer; font-size:1rem; padding:4px; }
+
+  /* Modal */
+  .modal { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:1000; align-items:center; justify-content:center; }
+  .modal-content { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:24px; max-width:500px; width:90%; max-height:80vh; overflow-y:auto; }
+  .modal-header { display:flex; justify-content:space-between; margin-bottom:16px; }
+  .modal-close { background:none; border:none; color:var(--muted); font-size:1.5rem; cursor:pointer; }
+
+  /* Animations PWA */
+  @keyframes slideUp {
+    from { transform: translateY(100px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes fadeInOut {
+    0% { opacity: 0; transform: translateY(20px); }
+    15% { opacity: 1; transform: translateY(0); }
+    85% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(20px); }
+  }
+
+  @media(max-width:768px){ .sidebar{display:none;} nav button span{display:none;} .user-name{display:none;} .videos-grid{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+// ==================== FIREBASE CONFIGURATION ====================
+const firebaseConfig = {
+  apiKey: "AIzaSyDVgIZnj4Wi2cq7dbeVyxhqANL2B8k_4bM",
+  authDomain: "terminale-d-e8275.firebaseapp.com",
+  projectId: "terminale-d-e8275",
+  storageBucket: "terminale-d-e8275.firebasestorage.app",
+  messagingSenderId: "282312569044",
+  appId: "1:282312569044:web:0ced0e5682bc829bb80b41"
+};
+
+// Initialiser Firebase
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const storage = firebase.storage();
+
+// ==================== PROGRAMMES COMPLETS ====================
+// Maths Terminale D (19 chapitres)
+const mathsChapters = [
+  {title:"Suites numériques", tag:"Maths · Algèbre", duration:"25 min", sections:[{title:"Définitions",content:"Une suite est une fonction de ℕ dans ℝ. Suite arithmétique : uₙ₊₁ = uₙ + r. Suite géométrique : uₙ₊₁ = q·uₙ.",formulas:[{label:"Terme général arithmétique",formula:"uₙ = u₀ + n·r"},{label:"Terme général géométrique",formula:"uₙ = u₀·qⁿ"}],info:"💡 Somme des termes : arithmétique = n(u₀+uₙ)/2, géométrique = u₀(1−qⁿ)/(1−q)"}],keypoints:["Suite arithmétique : différence constante","Suite géométrique : rapport constant","Limite d'une suite géométrique : q<1 → 0, q>1 → ∞"]},
+  {title:"Nombres complexes", tag:"Maths · Algèbre", duration:"30 min", sections:[{title:"Forme algébrique",content:"Un nombre complexe s'écrit z = a + ib avec i² = -1.",formulas:[{label:"Conjugué",formula:"\\bar{z} = a - ib"},{label:"Module",formula:"|z| = √(a²+b²)"}],info:"📐 Argument : cosθ = a/|z|, sinθ = b/|z|"}],keypoints:["i² = -1","z·\\bar{z} = |z|²","Forme trigonométrique : z = |z|(cosθ + i sinθ)"]},
+  {title:"Calcul matriciel", tag:"Maths · Algèbre", duration:"25 min", sections:[{title:"Opérations sur matrices",content:"Une matrice est un tableau de nombres. Addition, multiplication par scalaire, multiplication matricielle.",formulas:[{label:"Produit matriciel",formula:"(AB)ᵢⱼ = Σₖ Aᵢₖ·Bₖⱼ"}],info:"⚠️ Attention : AB ≠ BA généralement"}],keypoints:["Matrice carrée, matrice identité","Déterminant d'une 2×2 : ad-bc","Matrice inverse : A·A⁻¹ = I"]},
+  {title:"Polynômes", tag:"Maths · Algèbre", duration:"20 min", sections:[{title:"Factorisation",content:"Un polynôme P(x) de degré n a au plus n racines réelles.",formulas:[{label:"Théorème de factorisation",formula:"P(x) = aₙ(x - α₁)(x - α₂)..."}],info:"💡 Si α est racine, alors (x-α) divise P(x)"}],keypoints:["Division euclidienne","Racines multiples","Fonction polynôme"]},
+  {title:"Équations différentielles", tag:"Maths · Analyse", duration:"25 min", sections:[{title:"Équations du 1er ordre",content:"y' + a(x)y = b(x). Solution homogène + particulière.",formulas:[{label:"Solution générale",formula:"y = Ce^{-∫a dx} + yₚ"}],info:"🔧 Pour y' + ay = b (constantes) : y = Ce^{-ax} + b/a"}],keypoints:["Équation homogène : y' + ay = 0 → y = Ce^{-ax}","Méthode de variation de la constante"]},
+  {title:"Limites et continuité", tag:"Maths · Analyse", duration:"25 min", sections:[{title:"Calcul de limites",content:"Limites en l'infini et en un point. Formes indéterminées.",formulas:[{label:"Limite de sin(x)/x",formula:"lim_{x→0} sin(x)/x = 1"}],info:"📊 Règle de l'Hôpital pour 0/0 ou ∞/∞"}],keypoints:["Levée des FI par factorisation","Théorème des gendarmes","Continuité : lim f(x)=f(a)"]},
+  {title:"Dérivation", tag:"Maths · Analyse", duration:"25 min", sections:[{title:"Dérivées usuelles",content:"La dérivée mesure la pente de la tangente.",formulas:[{label:"Dérivée de xⁿ",formula:"(xⁿ)' = n·xⁿ⁻¹"},{label:"Dérivée de ln(x)",formula:"(ln x)' = 1/x"},{label:"Dérivée de eˣ",formula:"(eˣ)' = eˣ"}],info:"🎯 Tableau de variation : signe de f' → variations de f"}],keypoints:["f'(a) = coefficient directeur de la tangente","Extremum local : f'(x)=0 et changement de signe"]},
+  {title:"Primitives et intégrales", tag:"Maths · Analyse", duration:"30 min", sections:[{title:"Calcul d'intégrales",content:"L'intégrale est l'aire sous la courbe.",formulas:[{label:"Intégration par parties",formula:"∫u'v = uv - ∫uv'"},{label:"Aire",formula:"A = ∫ₐᵇ |f(x)-g(x)| dx"}],info:"📐 Théorème fondamental : F'(x)=f(x) → ∫ₐᵇ f = F(b)-F(a)"}],keypoints:["∫ xⁿ dx = xⁿ⁺¹/(n+1) + C","∫ 1/x dx = ln|x| + C","∫ eˣ dx = eˣ + C"]},
+  {title:"Fonctions exponentielles", tag:"Maths · Analyse", duration:"20 min", sections:[{title:"Propriétés",content:"La fonction exponentielle est sa propre dérivée.",formulas:[{label:"Propriétés",formula:"e^{a+b} = e^{a}·e^{b} ; e^{-a} = 1/e^{a}"}],info:"📈 eˣ > 0 toujours, croissance stricte"}],keypoints:["lim_{x→-∞} eˣ = 0","lim_{x→+∞} eˣ = +∞","Dérivée : (e^{u})' = u'·e^{u}"]},
+  {title:"Fonctions logarithmes", tag:"Maths · Analyse", duration:"20 min", sections:[{title:"Logarithme népérien",content:"ln(x) est la réciproque de eˣ.",formulas:[{label:"Propriétés",formula:"ln(ab)=ln a+ln b ; ln(aⁿ)=n·ln a"}],info:"📉 ln(x) défini pour x>0, croissante"}],keypoints:["ln(1)=0, ln(e)=1","Dérivée : (ln u)' = u'/u","lim_{x→0⁺} ln x = -∞"]},
+  {title:"Fonctions trigonométriques", tag:"Maths · Analyse", duration:"25 min", sections:[{title:"Dérivées",content:"sin et cos sont périodiques.",formulas:[{label:"Dérivées",formula:"(sin x)' = cos x ; (cos x)' = -sin x"}],info:"⚡ sin²x + cos²x = 1"}],keypoints:["sin(a±b) = sin a cos b ± cos a sin b","cos(a±b) = cos a cos b ∓ sin a sin b"]},
+  {title:"Géométrie vectorielle", tag:"Maths · Géométrie", duration:"25 min", sections:[{title:"Vecteurs dans l'espace",content:"Vecteurs colinéaires, coplanaires.",formulas:[{label:"Coordonnées",formula:"\\vec{AB} = (x_B-x_A, y_B-y_A, z_B-z_A)"}],info:"📐 Produit scalaire : \\vec{u}·\\vec{v} = xx'+yy'+zz'"}],keypoints:["\\vec{u}·\\vec{v} = |u||v|cosθ","\\vec{u} ∧ \\vec{v} = vecteur orthogonal"]},
+  {title:"Produit scalaire", tag:"Maths · Géométrie", duration:"20 min", sections:[{title:"Applications",content:"Calcul d'angles, distances.",formulas:[{label:"Projection",formula:"\\vec{u}·\\vec{v} = |u| × projeté de v sur u"}],info:"💡 Orthogonalité : \\vec{u}·\\vec{v}=0"}],keypoints:["Théorème d'Al-Kashi","Aire = ½|AB∧AC|"]},
+  {title:"Droites et plans", tag:"Maths · Géométrie", duration:"25 min", sections:[{title:"Équations paramétriques",content:"Une droite passant par A de direction \\vec{u} : M = A + t\\vec{u}.",formulas:[{label:"Équation paramétrique",formula:"(x,y,z) = (x_A+ta, y_A+tb, z_A+tc)"}],info:"📏 Plan : ax+by+cz+d=0"}],keypoints:["Intersection droite-plan","Distance d'un point à un plan"]},
+  {title:"Sphères", tag:"Maths · Géométrie", duration:"20 min", sections:[{title:"Équation de la sphère",content:"Sphère de centre Ω(a,b,c) et rayon R.",formulas:[{label:"Équation",formula:"(x-a)²+(y-b)²+(z-c)² = R²"}],info:"🌍 Intersection sphère-plan → cercle"}],keypoints:["Tangente à une sphère","Plan tangent"]},
+  {title:"Probabilités conditionnelles", tag:"Maths · Probabilités", duration:"25 min", sections:[{title:"Formule de Bayes",content:"P(A|B) = P(A∩B)/P(B).",formulas:[{label:"Probabilités totales",formula:"P(B) = Σ P(B|Aᵢ)·P(Aᵢ)"}],info:"🎲 Arbre de probabilités"}],keypoints:["Indépendance : P(A∩B)=P(A)P(B)","Formule de Bayes"]},
+  {title:"Variables aléatoires", tag:"Maths · Probabilités", duration:"25 min", sections:[{title:"Lois usuelles",content:"Loi binomiale B(n,p) : P(X=k)=C(n,k)p^k(1-p)^{n-k}.",formulas:[{label:"Espérance",formula:"E(X)=np"},{label:"Variance",formula:"V(X)=np(1-p)"}],info:"📊 Loi normale N(μ,σ²) : courbe en cloche"}],keypoints:["Loi de Bernoulli","Théorème Central Limite"]},
+  {title:"Statistiques", tag:"Maths · Statistiques", duration:"20 min", sections:[{title:"Moyenne, médiane, écart-type",content:"Mesures de tendance centrale et dispersion.",formulas:[{label:"Variance",formula:"V = 1/n Σ(x_i - \\bar{x})²"}],info:"📈 Corrélation linéaire"}],keypoints:["Médiane = valeur centrale","Quartiles","Diagramme en boîte"]},
+  {title:"Arithmétique", tag:"Maths · Arithmétique", duration:"25 min", sections:[{title:"PGCD et PPCM",content:"Plus grand commun diviseur, plus petit commun multiple.",formulas:[{label:"Algorithme d'Euclide",formula:"PGCD(a,b) = PGCD(b, a mod b)"}],info:"🔢 Nombres premiers entre eux"}],keypoints:["Théorème de Bézout","Petit théorème de Fermat","Congruences"]}
+];
+
+// Physique (19 chapitres existants)
+const physiqueChapters = [
+  {title:"Cinématique", tag:"Physique · Mécanique", duration:"20 min", sections:[{title:"Vecteurs position, vitesse et accélération",content:"La cinématique décrit les mouvements sans en étudier les causes.",formulas:[{label:"Vitesse instantanée",formula:"v⃗ = dOM⃗/dt"},{label:"Accélération",formula:"a⃗ = dv⃗/dt"}],info:"💡 MRU : a=0, v constante. MRUA : a constante"}],keypoints:["v⃗ = dOM⃗/dt","a⃗ = dv⃗/dt","MCU : a = v²/R"]},
+  {title:"Lois de Newton", tag:"Physique · Mécanique", duration:"25 min", sections:[{title:"Les trois lois",content:"Principe d'inertie, PFD, actions réciproques.",formulas:[{label:"PFD",formula:"ΣF⃗ = m·a⃗"}],info:"🎯 Chute libre : a = g"}],keypoints:["ΣF⃗ = m·a⃗","3ème loi : F⃗₁/₂ = -F⃗₂/₁"]},
+  {title:"Travail et Énergie", tag:"Physique · Mécanique", duration:"20 min", sections:[{title:"Théorème de l'énergie cinétique",content:"ΔEc = ΣW des forces.",formulas:[{label:"Énergie cinétique",formula:"Ec = ½mv²"},{label:"Travail",formula:"W = F·d·cosα"}],info:"⚡ Énergie potentielle de pesanteur : Ep = mgh"}],keypoints:["ΔEc = ΣW","Ec = ½mv²","W(poids)=mg(zA−zB)"]},
+  {title:"Champ de gravitation", tag:"Physique · Mécanique", duration:"22 min", sections:[{title:"Loi de Newton",content:"F = Gm₁m₂/d².",formulas:[{label:"Champ gravitationnel",formula:"g = GM/r²"}],info:"🛰️ Satellite : v = √(GM/r)"}],keypoints:["F = Gm₁m₂/d²","T²/r³ = 4π²/(GM)"]},
+  {title:"Particule dans champ E", tag:"Physique · Mécanique", duration:"20 min", sections:[{title:"Force électrique",content:"F⃗ = qE⃗.",formulas:[{label:"Champ entre plaques",formula:"E = U/d"}],info:"⚡ Mouvement parabolique"}],keypoints:["F⃗ = qE⃗","a⃗ = (q/m)E⃗"]},
+  {title:"Particule dans champ B", tag:"Physique · Mécanique", duration:"20 min", sections:[{title:"Force de Lorentz",content:"F⃗ = qv⃗×B⃗.",formulas:[{label:"Rayon",formula:"r = mv/(qB)"}],info:"🔄 La force ne travaille pas"}],keypoints:["F⃗ = qv⃗×B⃗","r = mv/(qB)","T = 2πm/(qB)"]},
+  {title:"Oscillations mécaniques", tag:"Physique · Mécanique", duration:"22 min", sections:[{title:"Pendule et ressort",content:"T₀ = 2π√(L/g) pour le pendule.",formulas:[{label:"Période ressort",formula:"T₀ = 2π√(m/k)"}],info:"📐 Énergie mécanique conservée"}],keypoints:["T₀ pendule = 2π√(L/g)","T₀ ressort = 2π√(m/k)"]},
+  {title:"Condensateur", tag:"Physique · Électricité", duration:"22 min", sections:[{title:"Charge et décharge",content:"τ = RC.",formulas:[{label:"Charge",formula:"u(t)=E(1−e^{−t/τ})"},{label:"Décharge",formula:"u(t)=U₀e^{−t/τ}"}],info:"💡 Énergie : Ec = ½CU²"}],keypoints:["Q=CU","i=C·du/dt","τ=RC"]},
+  {title:"Bobine", tag:"Physique · Électricité", duration:"20 min", sections:[{title:"Inductance",content:"u_L = L·di/dt.",formulas:[{label:"Constante de temps",formula:"τ_L = L/R"}],info:"⚡ Énergie : Em = ½Li²"}],keypoints:["u_L = L·di/dt","τ_L = L/R","Le courant ne varie pas instantanément"]},
+  {title:"Oscillations électriques", tag:"Physique · Électricité", duration:"22 min", sections:[{title:"Circuit LC",content:"ω₀ = 1/√(LC).",formulas:[{label:"Fréquence propre",formula:"f₀ = 1/(2π√(LC))"}],info:"📻 Résonance à f=f₀"}],keypoints:["ω₀ = 1/√(LC)","Résonance","Q = (1/R)√(L/C)"]},
+  {title:"Noyau atomique", tag:"Physique · Nucléaire", duration:"18 min", sections:[{title:"Défaut de masse",content:"Δm = Zmp + Nmn − m_noyau.",formulas:[{label:"Énergie de liaison",formula:"El = Δm·c²"}],info:"⚛️ Fer-56 le plus stable"}],keypoints:["A=Z+N","El = Δm·c²","1 u = 931,5 MeV"]},
+  {title:"Radioactivité", tag:"Physique · Nucléaire", duration:"25 min", sections:[{title:"Loi de décroissance",content:"N(t)=N₀e^{−λt}.",formulas:[{label:"Demi-vie",formula:"t½ = ln2/λ"}],info:"☢️ α : A-4, Z-2 ; β⁻ : Z+1 ; β⁺ : Z-1"}],keypoints:["N(t)=N₀e^{−λt}","t½ = ln2/λ","Après n t½ : N=N₀/2ⁿ"]},
+  {title:"Réactions nucléaires", tag:"Physique · Nucléaire", duration:"20 min", sections:[{title:"Fission et fusion",content:"Q = Δm·c².",formulas:[{label:"Exemple fission",formula:"²³⁵U + n → ¹⁴¹Ba + ⁹²Kr + 3n"}],info:"💥 Conservation de A et Z"}],keypoints:["Q = Δm·c²","Conservation A et Z","Fission : libère énergie"]},
+  {title:"Solutions et pH", tag:"Chimie", duration:"20 min", sections:[{title:"Produit ionique",content:"Ke = [H₃O⁺][OH⁻]=10⁻¹⁴.",formulas:[{label:"pH",formula:"pH = -log[H₃O⁺]"}],info:"🧪 Acide fort : pH=-log(Ca)"}],keypoints:["pH = -log[H₃O⁺]","Ke=10⁻¹⁴","pH<7 acide"]},
+  {title:"Ka et pKa", tag:"Chimie", duration:"22 min", sections:[{title:"Acides faibles",content:"Ka = [A⁻][H₃O⁺]/[AH].",formulas:[{label:"pKa",formula:"pKa = -log Ka"}],info:"🎯 pH = pKa quand [AH]=[A⁻]"}],keypoints:["pKa + pKb = 14","pH < pKa : AH prédomine"]},
+  {title:"Dosages", tag:"Chimie", duration:"20 min", sections:[{title:"Équivalence",content:"Ca·Va = Cb·Vb.",formulas:[{label:"Henderson-Hasselbalch",formula:"pH = pKa + log([A⁻]/[AH])"}],info:"🔬 Solution tampon"}],keypoints:["Ca·Va = Cb·Vb","pH équivalence acide faible/base forte >7"]},
+  {title:"Alcools", tag:"Chimie Organique", duration:"20 min", sections:[{title:"Oxydation ménagée",content:"Primaire → aldéhyde → acide ; Secondaire → cétone.",formulas:[{label:"Formule générale",formula:"R-OH"}],info:"🧪 Tertiaire : non oxydable"}],keypoints:["Classification primaire/secondaire/tertiaire","Oxydation différente selon classe"]},
+  {title:"Aldéhydes et Cétones", tag:"Chimie Organique", duration:"18 min", sections:[{title:"Tests de reconnaissance",content:"Tollens (miroir d'argent) et Fehling (rouge brique) pour aldéhydes.",formulas:[{label:"Groupe aldéhyde",formula:"-CHO"}],info:"🔬 Cétone : pas de réaction"}],keypoints:["Aldéhyde = réducteur","Tollens : Ag↓","Fehling : Cu₂O↓"]},
+  {title:"Estérification", tag:"Chimie Organique", duration:"25 min", sections:[{title:"Réaction",content:"RCOOH + R'OH ⇌ RCOOR' + H₂O.",formulas:[{label:"Saponification",formula:"RCOOR' + NaOH → RCOONa + R'OH"}],info:"🧼 Savon = carboxylate"}],keypoints:["Estérification : lente, limitée, athermique","Saponification : totale"]}
+];
+
+// ==================== GLOBAL STATE ====================
+let currentUser = null;
+let currentUserData = null;
+let currentMatiere = "physique";
+let currentChapterIndex = 0;
+let currentView = "home";
+let quizState = {q:0,score:0,answered:false,done:false};
+let adminMode = false;
+let adminPin = "761278";
+let tripleClickCount = 0;
+let tripleClickTimer = null;
+
+// Données Firebase (initialisées après connexion)
+let userXP = 0;
+let userLevel = 1;
+let completedChapters = new Set();
+let userStats = {maths:{xp:0,completed:0},physique:{xp:0,completed:0}};
+
+// ==================== AUTHENTIFICATION ====================
+function showAuthScreen() {
+  document.getElementById('app').innerHTML = `
+    <div class="auth-container">
+      <div class="auth-card">
+        <div class="auth-logo">
+          <div class="logo-icon">⚛</div>
+          <div class="auth-title">Physi<span style="color:#00e5ff">Q</span> BF</div>
+        </div>
+        <div class="auth-subtitle">Maths & Physique-Chimie • Terminale D</div>
+        <div id="auth-error" class="error-msg"></div>
+        <div id="login-form">
+          <div class="input-group"><label>📧 Email</label><input type="email" id="login-email" placeholder="exemple@email.com"></div>
+          <div class="input-group"><label>🔒 Mot de passe</label><input type="password" id="login-password" placeholder="••••••••"></div>
+          <button class="btn btn-primary" onclick="login()">Se connecter</button>
+          <div class="auth-switch">Nouveau ? <span onclick="showRegister()">Créer un compte</span></div>
+        </div>
+        <div id="register-form" style="display:none">
+          <div class="input-group"><label>👤 Prénom</label><input type="text" id="reg-prenom" placeholder="Jean"></div>
+          <div class="input-group"><label>👤 Nom</label><input type="text" id="reg-nom" placeholder="Dupont"></div>
+          <div class="input-group"><label>🏫 Établissement</label><input type="text" id="reg-etab" placeholder="Lycée de Ouagadougou"></div>
+          <div class="input-group"><label>📱 WhatsApp (ex: 70123456)</label><input type="tel" id="reg-whatsapp" placeholder="70123456"></div>
+          <div class="input-group"><label>📧 Email</label><input type="email" id="reg-email" placeholder="exemple@email.com"></div>
+          <div class="input-group"><label>🔒 Mot de passe</label><input type="password" id="reg-password" placeholder="••••••••"></div>
+          <button class="btn btn-primary" onclick="register()">S'inscrire</button>
+          <div class="auth-switch">Déjà inscrit ? <span onclick="showLogin()">Se connecter</span></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function showLogin() {
+  document.getElementById('login-form').style.display = 'block';
+  document.getElementById('register-form').style.display = 'none';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+function showRegister() {
+  document.getElementById('login-form').style.display = 'none';
+  document.getElementById('register-form').style.display = 'block';
+  document.getElementById('auth-error').style.display = 'none';
+}
+
+async function login() {
+  const email = document.getElementById('login-email').value;
+  const password = document.getElementById('login-password').value;
+  const errorDiv = document.getElementById('auth-error');
+  try {
+    const userCred = await auth.signInWithEmailAndPassword(email, password);
+    const userDoc = await db.collection('users').doc(userCred.user.uid).get();
+    if(userDoc.exists && userDoc.data().statut === 'suspendu') {
+      await auth.signOut();
+      errorDiv.textContent = '⚠️ Votre compte a été suspendu. Contactez l\'administrateur au 78548317/76127809';
+      errorDiv.style.display = 'block';
+      return;
+    }
+    currentUser = userCred.user;
+    currentUserData = userDoc.data();
+    loadUserData();
+    initApp();
+  } catch(e) {
+    errorDiv.textContent = 'Email ou mot de passe incorrect';
+    errorDiv.style.display = 'block';
+  }
+}
+
+async function register() {
+  const prenom = document.getElementById('reg-prenom').value;
+  const nom = document.getElementById('reg-nom').value;
+  const etab = document.getElementById('reg-etab').value;
+  const whatsapp = document.getElementById('reg-whatsapp').value;
+  const email = document.getElementById('reg-email').value;
+  const password = document.getElementById('reg-password').value;
+  const errorDiv = document.getElementById('auth-error');
+  if(!prenom || !nom || !email || !password) {
+    errorDiv.textContent = 'Veuillez remplir tous les champs obligatoires';
+    errorDiv.style.display = 'block';
+    return;
+  }
+  try {
+    const userCred = await auth.createUserWithEmailAndPassword(email, password);
+    const userData = {
+      uid: userCred.user.uid,
+      prenom, nom, etablissement: etab, whatsapp, email,
+      dateInscription: new Date().toISOString(),
+      statut: 'actif',
+      xp: 0,
+      level: 1,
+      completedChapters: [],
+      mathsStats: {xp:0, completed:0},
+      physiqueStats: {xp:0, completed:0},
+      lastAccess: new Date().toISOString()
+    };
+    await db.collection('users').doc(userCred.user.uid).set(userData);
+    currentUser = userCred.user;
+    currentUserData = userData;
+    loadUserData();
+    initApp();
+  } catch(e) {
+    errorDiv.textContent = e.message;
+    errorDiv.style.display = 'block';
+  }
+}
+
+async function loadUserData() {
+  if(!currentUser) return;
+  const doc = await db.collection('users').doc(currentUser.uid).get();
+  if(doc.exists) {
+    currentUserData = doc.data();
+    userXP = currentUserData.xp || 0;
+    userLevel = currentUserData.level || 1;
+    completedChapters = new Set(currentUserData.completedChapters || []);
+    userStats = {
+      maths: currentUserData.mathsStats || {xp:0, completed:0},
+      physique: currentUserData.physiqueStats || {xp:0, completed:0}
+    };
+  }
+}
+
+async function updateUserStats() {
+  if(!currentUser) return;
+  await db.collection('users').doc(currentUser.uid).update({
+    xp: userXP,
+    level: userLevel,
+    completedChapters: Array.from(completedChapters),
+    mathsStats: userStats.maths,
+    physiqueStats: userStats.physique,
+    lastAccess: new Date().toISOString()
+  });
+}
+
+function logout() {
+  auth.signOut();
+  currentUser = null;
+  currentUserData = null;
+  showAuthScreen();
+}
+
+// ==================== ADMIN PANEL ====================
+function checkAdminAccess() {
+  const pin = prompt("🔐 Accès administrateur\nEntrez le code PIN:");
+  if(pin === adminPin) {
+    adminMode = true;
+    showAdminPanel();
+  } else {
+    alert("Code PIN incorrect");
+  }
+}
+
+async function showAdminPanel() {
+  const usersSnapshot = await db.collection('users').get();
+  const users = [];
+  usersSnapshot.forEach(doc => users.push({id:doc.id, ...doc.data()}));
+  
+  const stats = {
+    total: users.length,
+    actifs: users.filter(u => u.statut === 'actif').length,
+    suspendus: users.filter(u => u.statut === 'suspendu').length,
+    inscritsAujourdhui: users.filter(u => {
+      const date = new Date(u.dateInscription);
+      const today = new Date();
+      return date.toDateString() === today.toDateString();
+    }).length
+  };
+  
+  document.getElementById('app').innerHTML = `
+    <div class="admin-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+        <h2>🔐 Panneau Administrateur</h2>
+        <button class="btn btn-outline" onclick="exitAdminMode()">↩️ Retour</button>
+      </div>
+      
+      <div class="admin-stats">
+        <div class="stat-card"><div class="stat-number">${stats.total}</div><div>Total élèves</div></div>
+        <div class="stat-card"><div class="stat-number" style="color:#22c55e">${stats.actifs}</div><div>Actifs</div></div>
+        <div class="stat-card"><div class="stat-number" style="color:#ef4444">${stats.suspendus}</div><div>Suspendus</div></div>
+        <div class="stat-card"><div class="stat-number">${stats.inscritsAujourdhui}</div><div>Inscrits aujourd'hui</div></div>
+      </div>
+      
+      <div style="margin-bottom:20px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="openAddVideoModal()">🎥 Ajouter une vidéo</button>
+        <button class="btn btn-primary" onclick="openAddSujetModal()">📝 Ajouter un sujet corrigé</button>
+        <button class="btn btn-outline" onclick="sendMassMessage()">📨 Envoyer message groupé</button>
+        <button class="btn btn-outline" onclick="exportUsersCSV()">📥 Export CSV</button>
+      </div>
+      
+      <div class="users-table">
+        <h3>👥 Gestion des utilisateurs</h3>
+        <table>
+          <thead><tr><th>Nom</th><th>Prénom</th><th>Établissement</th><th>WhatsApp</th><th>Statut</th><th>Date inscription</th><th>Actions</th></tr></thead>
+          <tbody>
+            ${users.map(u => `
+              <tr>
+                <td>${u.nom || ''}</td><td>${u.prenom || ''}</td><td>${u.etablissement || ''}</td>
+                <td>${u.whatsapp || ''}</td>
+                <td><span class="status-badge status-${u.statut}">${u.statut}</span></td>
+                <td>${new Date(u.dateInscription).toLocaleDateString()}</td>
+                <td class="admin-actions">
+                  <button onclick="toggleUserStatus('${u.uid}','${u.statut}')" title="${u.statut==='actif'?'Suspendre':'Réactiver'}">${u.statut==='actif'?'🔴':'🟢'}</button>
+                  <button onclick="sendMessageToUser('${u.uid}','${u.whatsapp}')" title="Envoyer message">💬</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div id="modal" class="modal"></div>
+  `;
+}
+
+function exitAdminMode() {
+  adminMode = false;
+  initApp();
+}
+
+async function toggleUserStatus(uid, currentStatus) {
+  const newStatus = currentStatus === 'actif' ? 'suspendu' : 'actif';
+  await db.collection('users').doc(uid).update({statut: newStatus});
+  alert(`Utilisateur ${newStatus === 'actif' ? 'réactivé' : 'suspendu'} avec succès`);
+  showAdminPanel();
+}
+
+async function sendMassMessage() {
+  const msg = prompt("✏️ Message à envoyer à tous les utilisateurs:");
+  if(!msg) return;
+  const usersSnapshot = await db.collection('users').get();
+  let count = 0;
+  usersSnapshot.forEach(async doc => {
+    const user = doc.data();
+    if(user.whatsapp) {
+      count++;
+      console.log(`Message envoyé à ${user.whatsapp}: ${msg}`);
+    }
+  });
+  alert(`✅ Message envoyé à ${count} utilisateurs (simulation)`);
+}
+
+function sendMessageToUser(uid, whatsapp) {
+  const msg = prompt("✏️ Message personnalisé:");
+  if(msg && whatsapp) {
+    console.log(`Message à ${whatsapp}: ${msg}`);
+    alert(`Message envoyé à ${whatsapp}\nContenu: ${msg}\n(Rappel: contacter admin au 78548317/76127809 pour continuer)`);
+  }
+}
+
+function exportUsersCSV() {
+  alert("📥 Export CSV - Fonctionnalité disponible dans la version complète");
+}
+
+function openAddVideoModal() {
+  document.getElementById('modal').innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header"><h3>Ajouter une vidéo</h3><button class="modal-close" onclick="closeModal()">×</button></div>
+      <div class="input-group"><label>Titre</label><input type="text" id="video-titre" placeholder="Ex: Correction BAC Maths 2024"></div>
+      <div class="input-group"><label>URL YouTube ou MP4</label><input type="text" id="video-url" placeholder="https://youtu.be/..."></div>
+      <div class="input-group"><label>Matière</label><select id="video-matiere"><option value="maths">Maths</option><option value="physique">Physique</option></select></div>
+      <div class="input-group"><label>Chapitre</label><input type="text" id="video-chapitre" placeholder="Ex: Suites numériques"></div>
+      <button class="btn btn-primary" onclick="saveVideo()">Ajouter</button>
+    </div>
+  `;
+  document.getElementById('modal').style.display = 'flex';
+}
+
+async function saveVideo() {
+  const titre = document.getElementById('video-titre').value;
+  const url = document.getElementById('video-url').value;
+  const matiere = document.getElementById('video-matiere').value;
+  const chapitre = document.getElementById('video-chapitre').value;
+  if(!titre || !url) { alert("Veuillez remplir les champs obligatoires"); return; }
+  await db.collection('videos').add({
+    titre, url, matiere, chapitre,
+    dateAjout: new Date().toISOString(),
+    active: true
+  });
+  alert("Vidéo ajoutée !");
+  closeModal();
+  showAdminPanel();
+}
+
+function openAddSujetModal() {
+  document.getElementById('modal').innerHTML = `
+    <div class="modal-content">
+      <div class="modal-header"><h3>Ajouter un sujet corrigé</h3><button class="modal-close" onclick="closeModal()">×</button></div>
+      <div class="input-group"><label>Titre</label><input type="text" id="sujet-titre" placeholder="Ex: BAC Maths Série D 2024"></div>
+      <div class="input-group"><label>Année</label><input type="number" id="sujet-annee" placeholder="2024"></div>
+      <div class="input-group"><label>Matière</label><select id="sujet-matiere"><option value="maths">Maths</option><option value="physique">Physique</option></select></div>
+      <div class="input-group"><label>URL énoncé (PDF)</label><input type="text" id="sujet-enonce" placeholder="https://..."></div>
+      <div class="input-group"><label>URL correction</label><input type="text" id="sujet-correction" placeholder="https://..."></div>
+      <button class="btn btn-primary" onclick="saveSujet()">Ajouter</button>
+    </div>
+  `;
+  document.getElementById('modal').style.display = 'flex';
+}
+
+async function saveSujet() {
+  const titre = document.getElementById('sujet-titre').value;
+  const annee = document.getElementById('sujet-annee').value;
+  const matiere = document.getElementById('sujet-matiere').value;
+  const enonce = document.getElementById('sujet-enonce').value;
+  const correction = document.getElementById('sujet-correction').value;
+  if(!titre || !annee) { alert("Veuillez remplir les champs obligatoires"); return; }
+  await db.collection('sujets').add({
+    titre, annee: parseInt(annee), matiere, enonce, correction,
+    dateAjout: new Date().toISOString()
+  });
+  alert("Sujet ajouté !");
+  closeModal();
+  showAdminPanel();
+}
+
+function closeModal() {
+  document.getElementById('modal').style.display = 'none';
+}
+
+// ==================== MAIN APP ====================
+function initApp() {
+  document.getElementById('app').innerHTML = `
+    <header>
+      <div class="logo" id="logo-triple-click">
+        <div class="logo-icon">⚛</div>
+        <div class="logo-text">Physi<span>Q</span></div>
+        <div class="user-xp" id="user-xp-display">⭐ ${userXP} XP • Niv ${userLevel}</div>
+      </div>
+      <div class="user-info">
+        <span class="user-name">${currentUserData?.prenom || ''} ${currentUserData?.nom || ''}</span>
+        <button class="logout-btn" onclick="logout()">🚪</button>
+      </div>
+      <nav>
+        <button onclick="showMainView('home')" id="nav-home">🏠 Accueil</button>
+        <button onclick="showMainView('cours')" id="nav-cours">📖 Cours</button>
+        <button onclick="showMainView('videos')" id="nav-videos">🎥 Vidéos</button>
+        <button onclick="showMainView('sujets')" id="nav-sujets">📝 Sujets</button>
+        <button onclick="showMainView('quiz')" id="nav-quiz">⚡ Quiz</button>
+        <button onclick="showMainView('ai')" id="nav-ai">🤖 IA Tuteur</button>
+      </nav>
+    </header>
+    <main>
+      <div class="sidebar" id="sidebar">
+        <div class="sidebar-label">📐 ${currentMatiere === 'maths' ? 'Mathématiques' : 'Physique-Chimie'}</div>
+        <button class="btn-outline btn-sm" style="margin:0 16px 10px;width:calc(100% - 32px)" onclick="toggleMatiere()">🔄 Basculer vers ${currentMatiere === 'maths' ? 'Physique' : 'Maths'}</button>
+        <div id="chapters-list"></div>
+        <hr class="section-divider" style="margin:16px">
+        <div style="padding:10px 16px">
+          <div class="sidebar-label">Progression ${currentMatiere === 'maths' ? 'Maths' : 'Physique'}</div>
+          <div style="display:flex;justify-content:space-between;font-size:0.7rem;color:var(--muted)">
+            <span>Chapitres lus</span><span id="progress-matiere">${currentMatiere==='maths'?userStats.maths.completed:userStats.physique.completed}/${currentMatiere==='maths'?mathsChapters.length:physiqueChapters.length}</span>
+          </div>
+          <div style="height:4px;background:var(--border);border-radius:4px;overflow:hidden"><div id="progress-bar-matiere" style="height:100%;width:${((currentMatiere==='maths'?userStats.maths.completed:userStats.physique.completed)/(currentMatiere==='maths'?mathsChapters.length:physiqueChapters.length)*100)}%;background:linear-gradient(90deg,var(--accent),var(--accent2))"></div></div>
+        </div>
+      </div>
+      <div class="content">
+        <div id="main-content"></div>
+      </div>
+    </main>
+    <div id="modal" class="modal"></div>
+  `;
+  
+  document.getElementById('logo-triple-click').addEventListener('click', handleTripleClick);
+  renderChaptersList();
+  showMainView('home');
+  
+  // Enregistrer le Service Worker APRÈS le chargement de l'application
+  registerServiceWorker();
+}
+
+function handleTripleClick() {
+  tripleClickCount++;
+  clearTimeout(tripleClickTimer);
+  tripleClickTimer = setTimeout(() => { tripleClickCount = 0; }, 500);
+  if(tripleClickCount === 3) {
+    tripleClickCount = 0;
+    checkAdminAccess();
+  }
+}
+
+function toggleMatiere() {
+  currentMatiere = currentMatiere === 'maths' ? 'physique' : 'maths';
+  currentChapterIndex = 0;
+  renderChaptersList();
+  if(currentView === 'cours') renderCours();
+  if(currentView === 'quiz') renderQuiz();
+  updateProgressDisplay();
+}
+
+function renderChaptersList() {
+  const chapters = currentMatiere === 'maths' ? mathsChapters : physiqueChapters;
+  const html = chapters.map((ch, i) => `
+    <button class="chapter-btn ${i===currentChapterIndex ? 'active' : ''}" onclick="selectChapter(${i})">
+      <span class="ch-num">${String(i+1).padStart(2,'0')}</span>${ch.title}
+      ${completedChapters.has(`${currentMatiere}-${i}`) ? '✅' : ''}
+    </button>
+  `).join('');
+  document.getElementById('chapters-list').innerHTML = html;
+}
+
+function selectChapter(index) {
+  currentChapterIndex = index;
+  renderChaptersList();
+  if(currentView === 'cours') renderCours();
+  if(currentView === 'quiz') renderQuiz();
+}
+
+function updateProgressDisplay() {
+  const completed = currentMatiere === 'maths' ? userStats.maths.completed : userStats.physique.completed;
+  const total = currentMatiere === 'maths' ? mathsChapters.length : physiqueChapters.length;
+  document.getElementById('progress-matiere').innerText = `${completed}/${total}`;
+  document.getElementById('progress-bar-matiere').style.width = `${(completed/total)*100}%`;
+  document.getElementById('user-xp-display').innerHTML = `⭐ ${userXP} XP • Niv ${userLevel}`;
+}
+
+function showMainView(view) {
+  currentView = view;
+  document.getElementById('sidebar').classList.toggle('hidden', view === 'home' || view === 'ai');
+  const content = document.getElementById('main-content');
+  if(view === 'home') renderHome();
+  else if(view === 'cours') renderCours();
+  else if(view === 'videos') renderVideos();
+  else if(view === 'sujets') renderSujets();
+  else if(view === 'quiz') renderQuiz();
+  else if(view === 'ai') renderAI();
+}
+
+function renderHome() {
+  const ch = currentMatiere === 'maths' ? mathsChapters[currentChapterIndex] : physiqueChapters[currentChapterIndex];
+  document.getElementById('main-content').innerHTML = `
+    <div class="tab-content" style="display:block">
+      <div class="welcome" style="max-width:700px">
+        <div class="lesson-tag">Bienvenue ${currentUserData?.prenom || ''} 👋</div>
+        <h2>${currentMatiere === 'maths' ? 'Mathématiques' : 'Physique-Chimie'} Terminale D</h2>
+        <p>Prépare-toi efficacement pour le BAC-D Burkina Faso avec nos cours complets, quiz interactifs, sujets corrigés et IA tuteur.</p>
+        <div class="program-banner" style="background:rgba(0,229,255,0.06);border-radius:10px;padding:14px;margin:20px 0">
+          📊 <strong>Ta progression</strong><br>
+          Maths: ${userStats.maths.completed}/${mathsChapters.length} chapitres (${userStats.maths.xp} XP)<br>
+          Physique: ${userStats.physique.completed}/${physiqueChapters.length} chapitres (${userStats.physique.xp} XP)
+        </div>
+        <div class="welcome-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+          <div class="welcome-card" onclick="showMainView('cours')"><div class="icon">📖</div><h4>Reprendre le cours</h4><p>${ch.title}</p></div>
+          <div class="welcome-card" onclick="showMainView('quiz')"><div class="icon">⚡</div><h4>Quiz du chapitre</h4><p>Teste tes connaissances</p></div>
+          <div class="welcome-card" onclick="showMainView('videos')"><div class="icon">🎥</div><h4>Vidéos corrections</h4><p>Regarde les explications</p></div>
+          <div class="welcome-card" onclick="showMainView('sujets')"><div class="icon">📝</div><h4>Sujets BAC</h4><p>Entraîne-toi</p></div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderCours() {
+  const ch = currentMatiere === 'maths' ? mathsChapters[currentChapterIndex] : physiqueChapters[currentChapterIndex];
+  let html = `<div class="tab-content"><div class="lesson-header">
+    <div class="lesson-tag">${ch.tag}</div>
+    <div class="lesson-title">${ch.title}</div>
+    <div class="lesson-meta"><span>⏱ ${ch.duration}</span></div>
+  </div><div class="lesson-body">`;
+  ch.sections.forEach(s => {
+    html += `<h3>${s.title}</h3><p>${s.content}</p>`;
+    if(s.formulas) s.formulas.forEach(f => {
+      html += `<div class="formula-box"><div class="formula">${f.label}: ${f.formula}</div></div>`;
+    });
+    if(s.info) html += `<div class="info-box">${s.info}</div>`;
+  });
+  html += `<div class="key-points"><h4>📌 Points clés</h4><ul>${ch.keypoints.map(k=>`<li>${k}</li>`).join('')}</ul></div>`;
+  
+  if(!completedChapters.has(`${currentMatiere}-${currentChapterIndex}`)) {
+    html += `<div style="margin-top:20px"><button class="btn btn-primary" onclick="markChapterComplete()">✅ Marquer comme terminé (+50 XP)</button></div>`;
+  }
+  html += `</div></div>`;
+  document.getElementById('main-content').innerHTML = html;
+}
+
+async function markChapterComplete() {
+  const key = `${currentMatiere}-${currentChapterIndex}`;
+  if(completedChapters.has(key)) return;
+  completedChapters.add(key);
+  userXP += 50;
+  if(currentMatiere === 'maths') {
+    userStats.maths.completed++;
+    userStats.maths.xp += 50;
+  } else {
+    userStats.physique.completed++;
+    userStats.physique.xp += 50;
+  }
+  userLevel = Math.floor(userXP / 200) + 1;
+  await updateUserStats();
+  updateProgressDisplay();
+  renderCours();
+  renderChaptersList();
+}
+
+async function renderVideos() {
+  const snapshot = await db.collection('videos').where('active','==',true).get();
+  const videos = [];
+  snapshot.forEach(doc => videos.push({id:doc.id, ...doc.data()}));
+  const filtered = videos.filter(v => v.matiere === currentMatiere);
+  
+  document.getElementById('main-content').innerHTML = `
+    <div class="tab-content">
+      <h2>🎥 Vidéos de correction - ${currentMatiere === 'maths' ? 'Maths' : 'Physique'}</h2>
+      <div class="videos-grid">
+        ${filtered.map(v => `
+          <div class="video-card">
+            <div class="video-thumb" onclick="window.open('${v.url}','_blank')">▶️ ${v.titre}</div>
+            <div class="video-title">${v.titre}</div>
+            <div class="video-meta">${v.chapitre || ''}</div>
+          </div>
+        `).join('') || '<p>Aucune vidéo pour le moment. Reviens bientôt !</p>'}
+      </div>
+    </div>
+  `;
+}
+
+async function renderSujets() {
+  const snapshot = await db.collection('sujets').get();
+  const sujets = [];
+  snapshot.forEach(doc => sujets.push({id:doc.id, ...doc.data()}));
+  const filtered = sujets.filter(s => s.matiere === currentMatiere);
+  
+  document.getElementById('main-content').innerHTML = `
+    <div class="tab-content">
+      <h2>📝 Sujets corrigés BAC - ${currentMatiere === 'maths' ? 'Maths' : 'Physique'}</h2>
+      <div class="sujets-grid">
+        ${filtered.map(s => `
+          <div class="sujet-card">
+            <div class="sujet-title">📄 ${s.titre}</div>
+            <div class="sujet-meta">Année ${s.annee}</div>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              ${s.enonce ? `<button class="btn-sm btn-outline" onclick="window.open('${s.enonce}','_blank')">📖 Énoncé</button>` : ''}
+              ${s.correction ? `<button class="btn-sm btn-primary" onclick="window.open('${s.correction}','_blank')">✅ Correction</button>` : ''}
+            </div>
+          </div>
+        `).join('') || '<p>Aucun sujet pour le moment.</p>'}
+      </div>
+    </div>
+  `;
+}
+
+function renderQuiz() {
+  document.getElementById('main-content').innerHTML = `<div class="tab-content"><div class="quiz-container" id="quiz-container"></div></div>`;
+  const demoQuiz = [
+    {q:"Question 1: Quelle est la définition de la dérivée ?", opts:["Taux d'accroissement","Pente de la tangente","Les deux","Ni l'un ni l'autre"], ans:2, exp:"La dérivée est à la fois le taux d'accroissement limite et la pente de la tangente."},
+    {q:"Question 2: i² = ?", opts:["1","-1","i","-i"], ans:1, exp:"Par définition, i² = -1."},
+    {q:"Question 3: Que vaut ln(e) ?", opts:["0","1","e","10"], ans:1, exp:"ln(e)=1 car e¹=e."}
+  ];
+  
+  const container = document.getElementById('quiz-container');
+  if(quizState.done) {
+    container.innerHTML = `<div class="quiz-result"><div class="result-score">${quizState.score}/${demoQuiz.length}</div><button class="btn btn-primary" onclick="resetQuiz()">Recommencer</button></div>`;
+    return;
+  }
+  const q = demoQuiz[quizState.q];
+  container.innerHTML = `
+    <div class="quiz-progress"><div class="quiz-progress-bar"><div class="quiz-progress-fill" style="width:${quizState.q/demoQuiz.length*100}%"></div></div><div>${quizState.q+1}/${demoQuiz.length}</div></div>
+    <div class="question-card"><div class="question-text">${q.q}</div><div class="options">${q.opts.map((o,i)=>`<button class="option-btn" onclick="selectQuizOption(${i})">${o}</button>`).join('')}</div><div id="quiz-feedback"></div></div>
+  `;
+}
+
+function selectQuizOption(idx) {
+  if(quizState.answered) return;
+  const demoQuiz = [
+    {q:"Question 1", opts:["Taux d'accroissement","Pente de la tangente","Les deux","Ni l'un ni l'autre"], ans:2, exp:"La dérivée est à la fois le taux d'accroissement limite et la pente de la tangente."},
+    {q:"Question 2", opts:["1","-1","i","-i"], ans:1, exp:"Par définition, i² = -1."},
+    {q:"Question 3", opts:["0","1","e","10"], ans:1, exp:"ln(e)=1 car e¹=e."}
+  ];
+  const q = demoQuiz[quizState.q];
+  quizState.answered = true;
+  if(idx === q.ans) quizState.score++;
+  document.querySelectorAll('.option-btn').forEach((b,i) => {
+    b.disabled = true;
+    if(i===q.ans) b.classList.add('correct');
+    if(i===idx && idx!==q.ans) b.classList.add('wrong');
+  });
+  const fb = document.getElementById('quiz-feedback');
+  fb.innerHTML = `<div class="feedback-box ${idx===q.ans?'correct':'wrong'}">${q.exp}</div><button class="btn btn-primary" style="margin-top:10px" onclick="nextQuizQuestion()">Suivant</button>`;
+}
+
+function nextQuizQuestion() {
+  const demoQuiz = [
+    {q:"Question 1", opts:["Taux d'accroissement","Pente de la tangente","Les deux","Ni l'un ni l'autre"], ans:2, exp:"La dérivée est à la fois le taux d'accroissement limite et la pente de la tangente."},
+    {q:"Question 2", opts:["1","-1","i","-i"], ans:1, exp:"Par définition, i² = -1."},
+    {q:"Question 3", opts:["0","1","e","10"], ans:1, exp:"ln(e)=1 car e¹=e."}
+  ];
+  quizState.q++;
+  quizState.answered = false;
+  if(quizState.q >= demoQuiz.length) quizState.done = true;
+  renderQuiz();
+}
+
+function resetQuiz() {
+  quizState = {q:0,score:0,answered:false,done:false};
+  renderQuiz();
+}
+
+function renderAI() {
+  document.getElementById('main-content').innerHTML = `
+    <div class="ai-panel" style="display:flex;flex-direction:column;height:100%;padding:20px">
+      <div class="chat-messages" id="ai-chat" style="flex:1;overflow-y:auto;margin-bottom:16px;background:var(--card);border-radius:12px;padding:16px;min-height:400px">
+        <div class="msg ai"><div class="msg-avatar">🤖</div><div class="msg-bubble">Bonjour ! Je suis ton tuteur IA spécialisé Maths & Physique Terminale D. Pose-moi une question sur n'importe quel chapitre du programme Burkina Faso !</div></div>
+      </div>
+      <div class="chat-input-area" style="display:flex;gap:10px">
+        <textarea id="ai-input" rows="2" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px;color:var(--text);font-family:'Syne',sans-serif" placeholder="Pose ta question..."></textarea>
+        <button class="btn btn-primary" onclick="askAI()" style="width:auto;padding:0 20px">Envoyer</button>
+      </div>
+    </div>
+  `;
+}
+
+async function askAI() {
+  const input = document.getElementById('ai-input');
+  const question = input.value.trim();
+  if(!question) return;
+  const chatDiv = document.getElementById('ai-chat');
+  chatDiv.innerHTML += `<div class="msg user" style="text-align:right;margin:10px 0"><div class="msg-bubble" style="background:rgba(0,229,255,0.1);display:inline-block;padding:8px 12px;border-radius:12px">${question}</div></div>`;
+  input.value = '';
+  chatDiv.innerHTML += `<div class="msg ai" id="typing"><div class="msg-bubble">🤔 Réflexion...</div></div>`;
+  chatDiv.scrollTop = chatDiv.scrollHeight;
+  
+  setTimeout(() => {
+    document.getElementById('typing')?.remove();
+    let reponse = `Voici une explication pour "${question}" :\n\n`;
+    if(question.toLowerCase().includes('dérivée')) reponse += "La dérivée f'(x) mesure le taux de variation instantané de f en x. C'est la pente de la tangente à la courbe. Formule : f'(x) = lim_{h→0} (f(x+h)-f(x))/h.";
+    else if(question.toLowerCase().includes('complexe')) reponse += "Un nombre complexe s'écrit z = a + ib avec i² = -1. Son module |z| = √(a²+b²) et son argument θ = arctan(b/a). Forme trigonométrique : z = |z|(cosθ + i sinθ).";
+    else if(question.toLowerCase().includes('radioactivité')) reponse += "La radioactivité est la désintégration spontanée d'un noyau instable. Loi : N(t)=N₀e^{-λt}. Demi-vie t½ = ln2/λ. Types : α (perte de 4 en A et 2 en Z), β⁻ (Z+1), β⁺ (Z-1), γ (photon).";
+    else reponse += "C'est une excellente question ! Dans le programme Terminale D du Burkina Faso, ce point est essentiel. Je te conseille de revoir le chapitre correspondant dans la section Cours.";
+    chatDiv.innerHTML += `<div class="msg ai"><div class="msg-avatar">🤖</div><div class="msg-bubble" style="background:var(--surface);padding:8px 12px;border-radius:12px">${reponse}</div></div>`;
+    chatDiv.scrollTop = chatDiv.scrollHeight;
+  }, 800);
+}
+
+// ==================== SERVICE WORKER REGISTRATION ====================
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js')
+      .then(registration => {
+        console.log('[PWA] Service Worker enregistré:', registration.scope);
+        
+        registration.addEventListener('updatefound', () => {
+          const newWorker = registration.installing;
+          newWorker.addEventListener('statechange', () => {
+            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+              showUpdateNotification();
+            }
+          });
+        });
+        
+        navigator.serviceWorker.addEventListener('message', (event) => {
+          if (event.data.type === 'SYNC_COMPLETE') {
+            showToast(event.data.message);
+          }
+        });
+        
+      })
+      .catch(error => {
+        console.error('[PWA] Erreur SW:', error);
+      });
+    
+    let refreshing = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    });
+  }
+}
+
+function showUpdateNotification() {
+  const toast = document.createElement('div');
+  toast.innerHTML = `
+    <div style="position:fixed; bottom:20px; left:20px; right:20px; max-width:350px; background:#111927; border:1px solid #00e5ff; border-radius:12px; padding:16px; z-index:10000; box-shadow:0 4px 20px rgba(0,0,0,0.3); animation:slideUp 0.3s ease">
+      <div style="display:flex; justify-content:space-between; align-items:center">
+        <span style="color:#00e5ff; font-weight:bold">🔄 Mise à jour disponible</span>
+        <button onclick="this.parentElement.parentElement.remove()" style="background:none; border:none; color:#6b7a99; font-size:20px; cursor:pointer">×</button>
+      </div>
+      <p style="font-size:0.8rem; margin-top:8px">Nouvelle version disponible. Rafraîchis la page.</p>
+      <button onclick="location.reload()" style="margin-top:12px; background:#00e5ff; border:none; border-radius:8px; padding:8px 16px; color:#000; font-weight:bold; cursor:pointer">🔄 Rafraîchir</button>
+    </div>
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 10000);
+}
+
+function showToast(message) {
+  const toast = document.createElement('div');
+  toast.textContent = message;
+  toast.style.cssText = `
+    position:fixed; bottom:20px; left:20px; right:20px; max-width:300px;
+    background:#111927; border:1px solid #00e5ff; border-radius:8px;
+    padding:12px; z-index:10000; font-size:0.8rem; text-align:center;
+    animation:fadeInOut 3s ease forwards
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 3000);
+}
+
+// ==================== INSTALLATION PWA ====================
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  
+  const installBtn = document.createElement('button');
+  installBtn.innerHTML = '📲 Installer l\'application';
+  installBtn.style.cssText = `
+    position:fixed; bottom:80px; right:20px; 
+    background:linear-gradient(135deg,#00e5ff,#0099bb);
+    border:none; border-radius:50px; padding:12px 20px;
+    color:#000; font-weight:bold; cursor:pointer;
+    z-index:1000; box-shadow:0 4px 15px rgba(0,229,255,0.3);
+    font-family:'Syne',sans-serif;
+  `;
+  
+  installBtn.onclick = async () => {
+    if (deferredPrompt) {
+      deferredPrompt.prompt();
+      const { outcome } = await deferredPrompt.userChoice;
+      console.log(`Installation ${outcome}`);
+      deferredPrompt = null;
+      installBtn.remove();
+    }
+  };
+  
+  setTimeout(() => {
+    if (!localStorage.getItem('installPromptShown')) {
+      document.body.appendChild(installBtn);
+      localStorage.setItem('installPromptShown', 'true');
+      setTimeout(() => installBtn.remove(), 10000);
+    }
+  }, 5000);
+});
+
+// ==================== INITIALISATION ====================
+auth.onAuthStateChanged(user => {
+  if(user) {
+    currentUser = user;
+    loadUserData().then(() => initApp());
+  } else {
+    showAuthScreen();
+  }
+});
+</script>
+</body>
+</html>
